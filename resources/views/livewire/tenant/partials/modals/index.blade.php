@@ -61,3 +61,6 @@
 <!-- 21. Modal Pegawai & Rincian Fee Mingguan -->
 @include('livewire.tenant.partials.modals.employee')
 
+<!-- 22. Modal Ubah Tanggal Transaksi (Khusus Salon & Klinik Kecantikan) -->
+@include('livewire.tenant.partials.modals.edit_transaction_date')
+

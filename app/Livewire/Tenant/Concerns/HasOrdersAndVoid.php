@@ -3,6 +3,7 @@
 namespace App\Livewire\Tenant\Concerns;
 
 use App\Models\Order;
+use App\Models\Tenant;
 use Carbon\Carbon;
 
 trait HasOrdersAndVoid
@@ -50,6 +51,17 @@ trait HasOrdersAndVoid
     public string $voidPin = '';
 
     public string $voidReason = 'Kesalahan pesanan';
+
+    // Edit Transaction Date Modal (Khusus Salon & Klinik Kecantikan)
+    public bool $showEditTransactionDateModal = false;
+
+    public ?int $editingTransactionDateOrderId = null;
+
+    public string $editingTransactionOrderNumber = '';
+
+    public string $editingTransactionDate = '';
+
+    public string $editingTransactionTime = '';
 
     public function setTransactionTypeTab(string $tab): void
     {
@@ -256,6 +268,64 @@ trait HasOrdersAndVoid
 
         $this->showVoidModal = false;
         $this->showToast("Pesanan {$order->order_number} berhasil di-VOID.", 'info');
+    }
+
+    public function openEditTransactionDateModal(int $orderId): void
+    {
+        $tenant = Tenant::find($this->tenantId);
+        if (! $tenant?->isSalon()) {
+            $this->showToast('Fitur ubah tanggal transaksi hanya tersedia untuk tenant Salon & Klinik Kecantikan.', 'error');
+
+            return;
+        }
+
+        $order = Order::where('tenant_id', $this->tenantId)->findOrFail($orderId);
+        $this->editingTransactionDateOrderId = $order->id;
+        $this->editingTransactionOrderNumber = $order->order_number;
+        $this->editingTransactionDate = $order->created_at->format('Y-m-d');
+        $this->editingTransactionTime = $order->created_at->format('H:i');
+        $this->showEditTransactionDateModal = true;
+    }
+
+    public function closeEditTransactionDateModal(): void
+    {
+        $this->showEditTransactionDateModal = false;
+    }
+
+    public function saveEditTransactionDate(): void
+    {
+        $tenant = Tenant::find($this->tenantId);
+        if (! $tenant?->isSalon()) {
+            $this->showToast('Fitur ubah tanggal transaksi hanya tersedia untuk tenant Salon & Klinik Kecantikan.', 'error');
+
+            return;
+        }
+
+        $this->validate([
+            'editingTransactionDate' => 'required|date',
+            'editingTransactionTime' => 'required|date_format:H:i',
+        ], [
+            'editingTransactionDate.required' => 'Tanggal transaksi wajib diisi.',
+            'editingTransactionDate.date' => 'Format tanggal transaksi tidak valid.',
+            'editingTransactionTime.required' => 'Waktu transaksi wajib diisi.',
+            'editingTransactionTime.date_format' => 'Format waktu harus JJ:MM.',
+        ]);
+
+        $order = Order::where('tenant_id', $this->tenantId)->findOrFail($this->editingTransactionDateOrderId);
+        $newDateTime = Carbon::parse($this->editingTransactionDate.' '.$this->editingTransactionTime.':00');
+
+        $order->timestamps = false;
+        $order->created_at = $newDateTime;
+        if ($order->paid_at !== null || $order->payment_status === 'paid') {
+            $order->paid_at = $newDateTime;
+        }
+        $order->save();
+
+        $order->items()->update(['created_at' => $newDateTime]);
+        $order->payments()->update(['created_at' => $newDateTime]);
+
+        $this->showEditTransactionDateModal = false;
+        $this->showToast("Tanggal transaksi {$order->order_number} berhasil diubah ke ".$newDateTime->translatedFormat('d M Y, H:i').' WIB.');
     }
 
     /**

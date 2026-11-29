@@ -723,6 +723,15 @@
                                         <i class="fa-solid fa-eye text-xs"></i>
                                     </button>
 
+                                    @if($tenant?->isSalon())
+                                        <!-- Edit Tanggal Transaksi Button (Khusus Salon & Klinik Kecantikan) -->
+                                        <button wire:click="openEditTransactionDateModal({{ $tx->id }})"
+                                                title="Ubah Tanggal & Waktu Transaksi"
+                                                class="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg border border-indigo-200 transition cursor-pointer">
+                                            <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                        </button>
+                                    @endif
+
                                     <!-- Print Receipt Button -->
                                     <button wire:click="openPrintReceiptModal({{ $tx->id }})"
                                             title="Cetak Struk Kasir"

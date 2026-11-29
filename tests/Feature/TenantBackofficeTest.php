@@ -2169,4 +2169,44 @@ class TenantBackofficeTest extends TestCase
             ->call('closeEmployeeFeeDetail')
             ->assertSet('showEmployeeFeeDetailModal', false);
     }
+
+    public function test_salon_can_edit_transaction_date_to_past_date_and_fnb_cannot()
+    {
+        $salonOwner = User::where('email', 'arsihapis@putribeautycare.site')->first();
+        $salonOrder = Order::where('tenant_id', $salonOwner->tenant_id)->latest('id')->first();
+        $this->assertNotNull($salonOrder);
+
+        // Salon tenant sees edit button and can backdate order
+        $component = Livewire::actingAs($salonOwner, 'web')
+            ->test(BackofficeDashboard::class)
+            ->call('switchTab', 'transactions')
+            ->assertSee('openEditTransactionDateModal', false)
+            ->call('openEditTransactionDateModal', $salonOrder->id)
+            ->assertSet('showEditTransactionDateModal', true)
+            ->assertSet('editingTransactionDateOrderId', $salonOrder->id)
+            ->set('editingTransactionDate', '2026-10-15')
+            ->set('editingTransactionTime', '09:30')
+            ->call('saveEditTransactionDate')
+            ->assertSet('showEditTransactionDateModal', false);
+
+        $salonOrder->refresh();
+        $this->assertEquals('2026-10-15 09:30:00', $salonOrder->created_at->format('Y-m-d H:i:s'));
+        if ($salonOrder->paid_at) {
+            $this->assertEquals('2026-10-15 09:30:00', $salonOrder->paid_at->format('Y-m-d H:i:s'));
+        }
+
+        // F&B tenant does not see edit date button and cannot open modal
+        $fnbOwner = User::where('email', 'rian@kopiruangpagi.id')->first();
+        $fnbOrder = Order::where('tenant_id', $fnbOwner->tenant_id)->latest('id')->first();
+
+        $fnbComponent = Livewire::actingAs($fnbOwner, 'web')
+            ->test(BackofficeDashboard::class)
+            ->call('switchTab', 'transactions')
+            ->assertDontSee('openEditTransactionDateModal', false);
+
+        if ($fnbOrder) {
+            $fnbComponent->call('openEditTransactionDateModal', $fnbOrder->id)
+                ->assertSet('showEditTransactionDateModal', false);
+        }
+    }
 }
