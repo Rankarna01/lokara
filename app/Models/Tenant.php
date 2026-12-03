@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -151,5 +152,41 @@ class Tenant extends Model
         return $this->businessType?->slug === 'barbershop'
             || ($this->attributes['business_type'] ?? null) === 'barbershop'
             || (isset($this->settings['business_type']) && $this->settings['business_type'] === 'barbershop');
+    }
+
+    /**
+     * Tanggal mulai setiap pembukuan bulanan (1-28). Default 1 = awal bulan kalender.
+     */
+    public function financePeriodStartDay(): int
+    {
+        $day = (int) (($this->settings ?? [])['finance_period_start_day'] ?? 1);
+
+        return $day >= 1 && $day <= 28 ? $day : 1;
+    }
+
+    /**
+     * Awal pembukuan yang sedang berjalan pada tanggal $now.
+     */
+    public function financeCycleStart(Carbon $now): Carbon
+    {
+        $start = $now->copy()->startOfMonth()->addDays($this->financePeriodStartDay() - 1)->startOfDay();
+
+        return $start->gt($now) ? $start->subMonthNoOverflow() : $start;
+    }
+
+    /**
+     * Awal pembukuan untuk bulan kalender $month (misal periode "November" dengan tanggal 11 = 11 Nov - 10 Des).
+     */
+    public function financeCycleStartForMonth(Carbon $month): Carbon
+    {
+        return $month->copy()->startOfMonth()->addDays($this->financePeriodStartDay() - 1)->startOfDay();
+    }
+
+    /**
+     * Akhir pembukuan yang dimulai pada $cycleStart.
+     */
+    public function financeCycleEnd(Carbon $cycleStart): Carbon
+    {
+        return $cycleStart->copy()->addMonthNoOverflow()->subDay()->endOfDay();
     }
 }

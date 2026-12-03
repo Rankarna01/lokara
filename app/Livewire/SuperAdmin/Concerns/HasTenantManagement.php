@@ -181,6 +181,30 @@ trait HasTenantManagement
         $this->notify("Status {$tenant->name} kini menjadi ".strtoupper($newStatus));
     }
 
+    public function updateFinancePeriodStartDay(int $tenantId, int $day): void
+    {
+        if ($day < 1 || $day > 28) {
+            $this->notify('Tanggal mulai pembukuan harus antara 1 dan 28.');
+
+            return;
+        }
+
+        $tenant = Tenant::findOrFail($tenantId);
+        $tenant->update([
+            'settings' => array_merge($tenant->settings ?? [], ['finance_period_start_day' => $day]),
+        ]);
+
+        PlatformActivityLog::create([
+            'action' => "Periode pembukuan {$tenant->name} diubah",
+            'description' => "Pembukuan dimulai setiap tanggal {$day}",
+            'icon' => 'fa-calendar-days',
+            'icon_color' => 'text-orange-500 bg-orange-50',
+            'badge_text' => 'Baru saja',
+        ]);
+
+        $this->notify("Pembukuan {$tenant->name} sekarang dimulai setiap tanggal {$day}.");
+    }
+
     public function impersonateTenant(int $tenantId)
     {
         $tenant = Tenant::findOrFail($tenantId);

@@ -30,6 +30,7 @@
                                             <th class="py-3 px-4 font-semibold">Jenis Usaha</th>
                                             <th class="py-3 px-4 font-semibold">Owner & Kontak</th>
                                             <th class="py-3 px-4 font-semibold">Paket</th>
+                                            <th class="py-3 px-4 font-semibold">Mulai Pembukuan</th>
                                             <th class="py-3 px-4 font-semibold">Status</th>
                                             <th class="py-3 px-4 font-semibold text-right">Aksi</th>
                                         </tr>
@@ -59,6 +60,14 @@
                                                 </td>
                                                 <td class="py-3 px-4">
                                                     <span class="font-bold text-slate-800">{{ $t->plan ? $t->plan->name : 'Pro' }}</span>
+                                                </td>
+                                                <td class="py-3 px-4">
+                                                    <select wire:change="updateFinancePeriodStartDay({{ $t->id }}, $event.target.value)"
+                                                            class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                                                        @for ($day = 1; $day <= 28; $day++)
+                                                            <option value="{{ $day }}" @selected($t->financePeriodStartDay() === $day)>Tanggal {{ $day }}</option>
+                                                        @endfor
+                                                    </select>
                                                 </td>
                                                 <td class="py-3 px-4">
                                                     @if ($t->status === 'active')

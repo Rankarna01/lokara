@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Product;
+use App\Models\Tenant;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -238,7 +239,7 @@ trait HasExpenses
         $dateStart = match ($this->financeDateFilter) {
             'today' => $now->copy()->startOfDay(),
             '7_days' => $now->copy()->subDays(7)->startOfDay(),
-            'this_month' => $now->copy()->startOfMonth(),
+            'this_month' => $this->financeTenant()->financeCycleStart($now),
             'all' => null,
             default => $now->copy()->startOfMonth(),
         };
@@ -246,7 +247,7 @@ trait HasExpenses
         $dateFilterLabel = match ($this->financeDateFilter) {
             'today' => 'Hari Ini ('.$now->translatedFormat('d M Y').')',
             '7_days' => '7 Hari Terakhir',
-            'this_month' => 'Bulan Ini ('.$now->translatedFormat('F Y').')',
+            'this_month' => $this->financeCurrentCycleLabel($now),
             'all' => 'Semua Periode',
             default => 'Bulan Ini',
         };
@@ -475,17 +476,51 @@ trait HasExpenses
      */
     private function resolveFinanceMonth(string $month): array
     {
+        $tenant = $this->financeTenant();
+
         try {
-            $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+            $start = $tenant->financeCycleStartForMonth(Carbon::createFromFormat('Y-m', $month));
         } catch (\Throwable) {
-            $start = now()->startOfMonth();
+            $start = $tenant->financeCycleStart(now());
         }
+
+        $end = $tenant->financeCycleEnd($start);
 
         return $this->financePeriodFromRange(
             $start,
-            $start->copy()->endOfMonth(),
-            'Bulanan: '.$start->translatedFormat('F Y'),
+            $end,
+            $this->financeCycleLabel($start, $end, $tenant->financePeriodStartDay()),
         );
+    }
+
+    private function financeCurrentCycleLabel(Carbon $now): string
+    {
+        $tenant = $this->financeTenant();
+        $start = $tenant->financeCycleStart($now);
+
+        if ($tenant->financePeriodStartDay() === 1) {
+            return 'Bulan Ini ('.$now->translatedFormat('F Y').')';
+        }
+
+        return 'Periode Berjalan ('.$start->translatedFormat('d M Y').' - '.$tenant->financeCycleEnd($start)->translatedFormat('d M Y').')';
+    }
+
+    /**
+     * Tenant aktif untuk perhitungan periode. Fallback ke pembukuan default (tanggal 1)
+     * saat belum ada tenant terpilih, misalnya saat super admin pertama kali membuka halaman.
+     */
+    private function financeTenant(): Tenant
+    {
+        return Tenant::find($this->tenantId) ?? new Tenant(['settings' => []]);
+    }
+
+    private function financeCycleLabel(Carbon $start, Carbon $end, int $startDay): string
+    {
+        if ($startDay === 1) {
+            return 'Bulanan: '.$start->translatedFormat('F Y');
+        }
+
+        return 'Bulanan: '.$start->translatedFormat('d M Y').' - '.$end->translatedFormat('d M Y');
     }
 
     /**
