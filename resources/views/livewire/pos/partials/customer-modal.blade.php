@@ -48,6 +48,7 @@
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Level Member</label>
                         <select wire:model="newMemberTier" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-1 focus:ring-orange-500">
+                            <option value="bronze">Bronze Member</option>
                             <option value="silver">Silver Member</option>
                             <option value="gold">Gold Member</option>
                             <option value="platinum">Platinum Member</option>

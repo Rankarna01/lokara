@@ -11,6 +11,13 @@ class Customer extends Model
 {
     use HasFactory;
 
+    /**
+     * Urutan tier membership dari yang terendah ke tertinggi.
+     *
+     * @var list<string>
+     */
+    public const MEMBERSHIP_TIERS = ['bronze', 'silver', 'gold', 'platinum'];
+
     protected $guarded = [];
 
     protected $casts = [
@@ -20,6 +27,19 @@ class Customer extends Model
         'visit_count' => 'integer',
         'last_visit_at' => 'datetime',
     ];
+
+    /**
+     * Tier otomatis berdasarkan poin: Platinum >= 1000, Gold >= 500, Silver >= 200, selain itu Bronze.
+     */
+    public static function membershipTierForPoints(int $points): string
+    {
+        return match (true) {
+            $points >= 1000 => 'platinum',
+            $points >= 500 => 'gold',
+            $points >= 200 => 'silver',
+            default => 'bronze',
+        };
+    }
 
     public function tenant(): BelongsTo
     {

@@ -237,7 +237,7 @@ class Terminal extends Component
                 'name' => $customer->name,
                 'phone' => $customer->phone ?? '-',
                 'points' => (int) $customer->points,
-                'tier' => ucfirst($customer->membership_tier ?? 'silver').' Member',
+                'tier' => ucfirst($customer->membership_tier ?? 'bronze').' Member',
             ])
             ->all();
 

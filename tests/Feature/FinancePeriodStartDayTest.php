@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\SuperAdmin\PlatformDashboard;
 use App\Livewire\Tenant\BackofficeDashboard;
 use App\Models\Category;
+use App\Models\Expense;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Outlet;
@@ -89,6 +90,40 @@ class FinancePeriodStartDayTest extends TestCase
 
         $this->recordSaleAt($owner, $service, $cycleStart->copy()->setTime(12, 0));
         $this->assertSame($before + 60000, $component->instance()->getFinanceBreakdownData()['serviceSummary']['total_sales']);
+    }
+
+    public function test_backoffice_opex_total_follows_tenant_cycle(): void
+    {
+        Carbon::setTestNow('2026-12-07 10:00:00');
+
+        try {
+            $owner = User::where('email', 'arsihapis@putribeautycare.site')->firstOrFail();
+            $tenant = Tenant::findOrFail($owner->tenant_id);
+            $tenant->update(['settings' => array_merge($tenant->settings ?? [], ['finance_period_start_day' => 11])]);
+
+            $this->recordExpense($owner, '2026-11-15', 50000);
+            $this->recordExpense($owner, '2026-11-05', 70000);
+
+            Livewire::actingAs($owner, 'web')
+                ->test(BackofficeDashboard::class)
+                ->assertViewHas('totalOpex', 50000);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    private function recordExpense(User $owner, string $date, int $amount): void
+    {
+        Expense::create([
+            'tenant_id' => $owner->tenant_id,
+            'outlet_id' => Outlet::where('tenant_id', $owner->tenant_id)->value('id'),
+            'category' => 'Sewa',
+            'title' => 'Uji Siklus '.$date,
+            'amount' => $amount,
+            'expense_date' => $date,
+            'payment_method' => 'cash',
+            'notes' => null,
+        ]);
     }
 
     private function makeService(Tenant $tenant): Product

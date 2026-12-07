@@ -222,9 +222,11 @@ class BackofficeDashboard extends Component
         $grossProfit = max(0, $monthGrossSales - $estimatedCogs);
         $grossMarginPct = $monthGrossSales > 0 ? round(($grossProfit / $monthGrossSales) * 100, 1) : 68.5;
 
-        // Total OPEX this month
+        // Total OPEX pada pembukuan yang sedang berjalan (mengikuti tanggal mulai pembukuan tenant)
+        $financeTenant = Tenant::find($this->tenantId) ?? new Tenant(['settings' => []]);
+        $cycleStart = $financeTenant->financeCycleStart(now());
         $totalOpex = Expense::where('tenant_id', $this->tenantId)
-            ->whereMonth('expense_date', now()->month)
+            ->whereBetween('expense_date', [$cycleStart->toDateString(), $financeTenant->financeCycleEnd($cycleStart)->toDateString()])
             ->sum('amount');
         $netProfit = $grossProfit - $totalOpex;
 

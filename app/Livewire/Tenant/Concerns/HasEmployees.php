@@ -169,16 +169,26 @@ trait HasEmployees
                 $now->copy()->subWeek()->endOfWeek(Carbon::SUNDAY)->endOfDay(),
                 'Minggu Lalu ('.$now->copy()->subWeek()->startOfWeek(Carbon::MONDAY)->translatedFormat('d M').' – '.$now->copy()->subWeek()->endOfWeek(Carbon::SUNDAY)->translatedFormat('d M Y').')',
             ],
-            'this_month' => [
-                $now->copy()->startOfMonth()->startOfDay(),
-                $now->copy()->endOfMonth()->endOfDay(),
-                'Bulan Ini ('.$now->copy()->translatedFormat('F Y').')',
-            ],
-            'last_month' => [
-                $now->copy()->subMonth()->startOfMonth()->startOfDay(),
-                $now->copy()->subMonth()->endOfMonth()->endOfDay(),
-                'Bulan Lalu ('.$now->copy()->subMonth()->translatedFormat('F Y').')',
-            ],
+            'this_month' => (function () use ($now) {
+                $tenant = $this->financeTenant();
+                $cycleStart = $tenant->financeCycleStart($now);
+
+                return [
+                    $cycleStart,
+                    $tenant->financeCycleEnd($cycleStart),
+                    $this->financeCurrentCycleLabel($now),
+                ];
+            })(),
+            'last_month' => (function () use ($now) {
+                $tenant = $this->financeTenant();
+                $cycleStart = $tenant->financeCycleStart($now)->subMonthNoOverflow();
+
+                return [
+                    $cycleStart,
+                    $tenant->financeCycleEnd($cycleStart),
+                    'Periode Sebelumnya ('.$cycleStart->translatedFormat('d M Y').' - '.$tenant->financeCycleEnd($cycleStart)->translatedFormat('d M Y').')',
+                ];
+            })(),
             'custom' => (function () use ($now) {
                 $start = ! empty($this->employeeFeeStartDate)
                     ? Carbon::parse($this->employeeFeeStartDate)->startOfDay()

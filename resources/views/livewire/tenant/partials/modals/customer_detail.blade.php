@@ -13,10 +13,10 @@
                         <div class="flex items-center gap-2">
                             <h3 class="text-lg font-bold text-slate-900">{{ $viewingCustomer->name }}</h3>
                             @php
-                                $tier = strtolower($viewingCustomer->membership_tier ?? 'silver');
+                                $tier = strtolower($viewingCustomer->membership_tier ?? 'bronze');
                             @endphp
                             <span class="text-xs font-bold px-2.5 py-0.5 rounded-full {{ $tier === 'platinum' ? 'bg-purple-100 text-purple-700 border border-purple-200' : ($tier === 'gold' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-700 border border-slate-200') }}">
-                                {{ $tier === 'platinum' ? '👑 Platinum VIP' : ($tier === 'gold' ? '🥇 Gold VIP' : '🥈 Silver Member') }}
+                                {{ $tier === 'platinum' ? '👑 Platinum VIP' : ($tier === 'gold' ? '🥇 Gold VIP' : ($tier === 'silver' ? '🥈 Silver Member' : '🥉 Bronze Member')) }}
                             </span>
                         </div>
                         <div class="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">

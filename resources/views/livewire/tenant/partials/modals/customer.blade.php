@@ -110,7 +110,8 @@
                         </label>
                         <select wire:model="customerMembershipTier"
                                 class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-orange-500">
-                            <option value="silver">🥈 Silver Member (Standar)</option>
+                            <option value="bronze">🥉 Bronze Member (Standar)</option>
+                            <option value="silver">🥈 Silver Member</option>
                             <option value="gold">🥇 Gold Member (VIP)</option>
                             <option value="platinum">👑 Platinum Member (Prioritas)</option>
                         </select>

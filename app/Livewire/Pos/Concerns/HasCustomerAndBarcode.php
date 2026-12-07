@@ -28,7 +28,7 @@ trait HasCustomerAndBarcode
 
     public string $newMemberPhone = '';
 
-    public string $newMemberTier = 'silver';
+    public string $newMemberTier = 'bronze';
 
     // Help & Shortcuts Modal State
     public bool $showHelpModal = false;
@@ -65,7 +65,7 @@ trait HasCustomerAndBarcode
         $this->resetErrorBag();
         $this->newMemberName = '';
         $this->newMemberPhone = '';
-        $this->newMemberTier = 'silver';
+        $this->newMemberTier = 'bronze';
         $this->showNewMemberForm = true;
     }
 
@@ -81,7 +81,7 @@ trait HasCustomerAndBarcode
         $this->validate([
             'newMemberName' => 'required|string|min:3|max:255',
             'newMemberPhone' => 'required|string|min:8|max:20',
-            'newMemberTier' => ['required', Rule::in(['silver', 'gold', 'platinum'])],
+            'newMemberTier' => ['required', Rule::in(Customer::MEMBERSHIP_TIERS)],
         ], [
             'newMemberName.required' => 'Nama member wajib diisi.',
             'newMemberName.min' => 'Nama member minimal 3 karakter.',

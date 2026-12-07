@@ -3,32 +3,44 @@
 namespace App\Livewire\Tenant\Concerns;
 
 use App\Models\Customer;
-use App\Models\Order;
-use Carbon\Carbon;
 
 trait HasCustomers
 {
     // Search, Filter & Sort
     public string $searchCustomer = '';
-    public string $customerTierFilter = 'all'; // all, silver, gold, platinum
+
+    public string $customerTierFilter = 'all'; // all, bronze, silver, gold, platinum
+
     public string $customerSortBy = 'latest'; // latest, name_asc, points_desc, spent_desc, visits_desc
+
     public int $customerPerPage = 20;
 
     // Modal Form States
     public bool $showCustomerModal = false;
+
     public ?int $editingCustomerId = null;
+
     public string $customerName = '';
+
     public string $customerPhone = '';
+
     public string $customerEmail = '';
+
     public string $customerGender = ''; // male, female, other
+
     public string $customerBirthDate = '';
+
     public string $customerAddress = '';
-    public string $customerMembershipTier = 'silver';
+
+    public string $customerMembershipTier = 'bronze';
+
     public int $customerPoints = 0;
+
     public string $customerNotes = '';
 
     // Detail Modal States
     public bool $showCustomerDetailModal = false;
+
     public ?int $selectedCustomerId = null;
 
     public function resetCustomerFilters(): void
@@ -47,7 +59,7 @@ trait HasCustomers
         $this->customerGender = '';
         $this->customerBirthDate = '';
         $this->customerAddress = '';
-        $this->customerMembershipTier = 'silver';
+        $this->customerMembershipTier = 'bronze';
         $this->customerPoints = 0;
         $this->customerNotes = '';
         $this->showCustomerModal = true;
@@ -63,7 +75,7 @@ trait HasCustomers
         $this->customerGender = $customer->gender ?? '';
         $this->customerBirthDate = $customer->birth_date ? $customer->birth_date->format('Y-m-d') : '';
         $this->customerAddress = $customer->address ?? '';
-        $this->customerMembershipTier = $customer->membership_tier ?? 'silver';
+        $this->customerMembershipTier = $customer->membership_tier ?? 'bronze';
         $this->customerPoints = (int) $customer->points;
         $this->customerNotes = $customer->notes ?? '';
         $this->showCustomerModal = true;
@@ -83,7 +95,7 @@ trait HasCustomers
             'customerNotes' => 'nullable|string',
         ]);
 
-        $tier = $this->customerMembershipTier ?: ($this->customerPoints >= 1000 ? 'platinum' : ($this->customerPoints >= 500 ? 'gold' : 'silver'));
+        $tier = $this->customerMembershipTier ?: Customer::membershipTierForPoints($this->customerPoints);
 
         $data = [
             'tenant_id' => $this->tenantId,
@@ -133,18 +145,18 @@ trait HasCustomers
     protected function getFilteredCustomersData(): array
     {
         $query = Customer::where('tenant_id', $this->tenantId)
-            ->withCount(['orders as completed_orders_count' => fn($q) => $q->where('status', 'completed')])
-            ->withSum(['orders as orders_total_spent' => fn($q) => $q->where('status', 'completed')], 'total_amount');
+            ->withCount(['orders as completed_orders_count' => fn ($q) => $q->where('status', 'completed')])
+            ->withSum(['orders as orders_total_spent' => fn ($q) => $q->where('status', 'completed')], 'total_amount');
 
         // Search Filter
-        if (!empty($this->searchCustomer)) {
+        if (! empty($this->searchCustomer)) {
             $search = trim($this->searchCustomer);
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('notes', 'like', "%{$search}%")
-                  ->orWhere('address', 'like', "%{$search}%");
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('notes', 'like', "%{$search}%")
+                    ->orWhere('address', 'like', "%{$search}%");
             });
         }
 
@@ -167,20 +179,20 @@ trait HasCustomers
 
         // Calculate Executive CRM Metrics for Tenant
         $allTenantCustomers = Customer::where('tenant_id', $this->tenantId)
-            ->withCount(['orders as completed_orders_count' => fn($q) => $q->where('status', 'completed')])
-            ->withSum(['orders as orders_total_spent' => fn($q) => $q->where('status', 'completed')], 'total_amount')
+            ->withCount(['orders as completed_orders_count' => fn ($q) => $q->where('status', 'completed')])
+            ->withSum(['orders as orders_total_spent' => fn ($q) => $q->where('status', 'completed')], 'total_amount')
             ->get();
 
         $totalCustomers = $allTenantCustomers->count();
         $totalPoints = (int) $allTenantCustomers->sum('points');
-        $goldVipCount = $allTenantCustomers->filter(fn($c) => in_array(strtolower($c->membership_tier ?? 'silver'), ['gold', 'platinum']) || $c->points >= 500)->count();
+        $goldVipCount = $allTenantCustomers->filter(fn ($c) => in_array(strtolower($c->membership_tier ?? 'bronze'), ['gold', 'platinum']) || $c->points >= 500)->count();
         $totalLifetimeRevenue = (float) $allTenantCustomers->sum('orders_total_spent');
         $avgSpendingPerCustomer = $totalCustomers > 0 ? ($totalLifetimeRevenue / $totalCustomers) : 0;
 
         $viewingCustomer = null;
         if ($this->selectedCustomerId) {
             $viewingCustomer = Customer::where('tenant_id', $this->tenantId)
-                ->with(['orders' => fn($q) => $q->with(['items', 'payments', 'outlet'])->orderBy('created_at', 'desc')])
+                ->with(['orders' => fn ($q) => $q->with(['items', 'payments', 'outlet'])->orderBy('created_at', 'desc')])
                 ->find($this->selectedCustomerId);
         }
 
@@ -198,4 +210,3 @@ trait HasCustomers
         ];
     }
 }
-
