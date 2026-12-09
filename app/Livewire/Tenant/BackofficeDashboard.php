@@ -5,6 +5,7 @@ namespace App\Livewire\Tenant;
 use App\Livewire\Tenant\Concerns\HasCategories;
 use App\Livewire\Tenant\Concerns\HasCustomers;
 use App\Livewire\Tenant\Concerns\HasDiscounts;
+use App\Livewire\Tenant\Concerns\HasEmployeeFeeExports;
 use App\Livewire\Tenant\Concerns\HasEmployees;
 use App\Livewire\Tenant\Concerns\HasExpenses;
 use App\Livewire\Tenant\Concerns\HasFinanceExports;
@@ -44,6 +45,7 @@ class BackofficeDashboard extends Component
     use HasCategories;
     use HasCustomers;
     use HasDiscounts;
+    use HasEmployeeFeeExports;
     use HasEmployees;
     use HasExpenses;
     use HasFinanceExports;

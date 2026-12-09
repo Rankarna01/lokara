@@ -121,6 +121,13 @@ Route::middleware(['web', 'auth'])->group(function () {
         return response($payload['html']);
     })->name('tenant.finance.pdf');
 
+    Route::get('/app/employees/fee/pdf/{key}', function (string $key) {
+        $payload = Cache::pull('tenant-employee-fee-pdf:'.$key);
+        abort_unless($payload && $payload['user_id'] === Auth::id(), 404);
+
+        return response($payload['html']);
+    })->name('tenant.employee-fee.pdf');
+
     Route::get('/pos/receipt/{key}', function (string $key) {
         $payload = Cache::pull('pos-receipt:'.$key);
         abort_unless($payload && $payload['user_id'] === Auth::id(), 404);

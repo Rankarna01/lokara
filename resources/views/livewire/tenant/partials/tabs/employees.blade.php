@@ -1,6 +1,7 @@
 @php
     $ed = $employeesData ?? [
         'allEmployees' => collect(),
+        'serviceOptions' => collect(),
         'employees' => collect(),
         'periodLabel' => '4 Minggu Terakhir',
         'weeklyRows' => [],
@@ -17,7 +18,7 @@
     $summary = $ed['summary'];
 @endphp
 
-<div class="space-y-6">
+<div class="space-y-6" @open-employee-fee-pdf.window="window.open($event.detail.url, '_blank')">
     <!-- 1. Header -->
     <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -109,28 +110,47 @@
 
             <div class="flex items-center gap-2">
                 <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">Filter Pegawai:</span>
-                <select wire:model.live="selectedFeeEmployeeId"
-                        class="bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 py-2 px-3 rounded-xl focus:outline-none focus:ring-1 focus:ring-orange-500">
-                    <option value="all">Semua Pegawai</option>
-                    @foreach ($ed['allEmployees'] as $emp)
-                        <option value="{{ $emp->id }}">{{ $emp->name }}</option>
-                    @endforeach
-                    <option value="unassigned">Belum Dipilih Pegawai</option>
-                </select>
+                @php
+                    $employeeFilterOptions = [['value' => 'all', 'label' => 'Semua Pegawai', 'meta' => null]];
+                    foreach ($ed['allEmployees'] as $emp) {
+                        $employeeFilterOptions[] = ['value' => (string) $emp->id, 'label' => $emp->name, 'meta' => $emp->role_title];
+                    }
+                    $employeeFilterOptions[] = ['value' => 'unassigned', 'label' => 'Belum Dipilih Pegawai', 'meta' => 'Fee tanpa nama pegawai'];
+                @endphp
+                @include('livewire.tenant.partials.searchable-select', ['model' => 'selectedFeeEmployeeId', 'options' => $employeeFilterOptions, 'placeholder' => 'Semua Pegawai'])
             </div>
 
             @if ($ed['serviceOptions']->isNotEmpty())
+                @php
+                    $serviceFilterOptions = [['value' => 'all', 'label' => 'Semua Jasa Ber-Fee', 'meta' => null]];
+                    foreach ($ed['serviceOptions'] as $service) {
+                        $serviceFilterOptions[] = [
+                            'value' => (string) $service->id,
+                            'label' => $service->name,
+                            'meta' => $service->commission_type === 'percentage'
+                                ? 'Fee '.rtrim(rtrim(number_format((float) $service->commission_value, 2, ',', '.'), '0'), ',').'%'
+                                : 'Fee Rp '.number_format((float) $service->commission_value, 0, ',', '.'),
+                        ];
+                    }
+                @endphp
                 <div class="flex items-center gap-2">
                     <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">Filter Jasa:</span>
-                    <select wire:model.live="selectedFeeServiceId"
-                            class="bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 py-2 px-3 rounded-xl focus:outline-none focus:ring-1 focus:ring-orange-500">
-                        <option value="all">Semua Jasa Ber-Fee</option>
-                        @foreach ($ed['serviceOptions'] as $service)
-                            <option value="{{ $service->id }}">{{ $service->name }}</option>
-                        @endforeach
-                    </select>
+                    @include('livewire.tenant.partials.searchable-select', ['model' => 'selectedFeeServiceId', 'options' => $serviceFilterOptions, 'placeholder' => 'Semua Jasa Ber-Fee'])
                 </div>
             @endif
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <button wire:click="exportEmployeeFeeExcel" wire:loading.attr="disabled" wire:target="exportEmployeeFeeExcel"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+                <i class="fa-solid fa-file-excel text-xs"></i>
+                <span>Export Excel</span>
+            </button>
+            <button wire:click="exportEmployeeFeePdf" wire:loading.attr="disabled" wire:target="exportEmployeeFeePdf"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+                <i class="fa-solid fa-file-pdf text-xs"></i>
+                <span>Cetak PDF</span>
+            </button>
         </div>
 
         @if ($employeeFeePeriod === 'custom')

@@ -54,6 +54,33 @@ class EmployeeFeeServiceFilterTest extends TestCase
         $this->assertEquals(1, $filtered['summary']['total_sessions']);
     }
 
+    public function test_fee_recap_can_be_exported_to_excel_and_pdf(): void
+    {
+        $owner = User::where('email', 'arsihapis@putribeautycare.site')->firstOrFail();
+        $outletId = Outlet::where('tenant_id', $owner->tenant_id)->value('id');
+        $employee = Employee::create([
+            'tenant_id' => $owner->tenant_id,
+            'outlet_id' => $outletId,
+            'name' => 'Pegawai Uji Export',
+            'role_title' => 'Terapis / Stylist',
+            'is_active' => true,
+        ]);
+        $service = $this->makeService($owner->tenant_id, 'Jasa Fee Uji Export', 15000);
+        $this->recordItem($owner, $outletId, $service, $employee, 15000);
+
+        $component = Livewire::actingAs($owner, 'web')
+            ->test(BackofficeDashboard::class)
+            ->call('switchTab', 'employees')
+            ->assertSee('Filter Jasa:')
+            ->assertSee('Cetak PDF');
+
+        $component->call('exportEmployeeFeeExcel')
+            ->assertFileDownloaded(null, null, 'application/vnd.ms-excel; charset=UTF-8');
+
+        $component->call('exportEmployeeFeePdf')
+            ->assertDispatched('open-employee-fee-pdf');
+    }
+
     private function makeService(int $tenantId, string $name, int $commission): Product
     {
         return Product::create([
