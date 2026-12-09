@@ -4,6 +4,7 @@ namespace App\Livewire\Tenant\Concerns;
 
 use App\Models\Employee;
 use App\Models\OrderItem;
+use App\Models\Product;
 use Carbon\Carbon;
 
 trait HasEmployees
@@ -33,6 +34,8 @@ trait HasEmployees
     public string $employeeFeeEndDate = '';
 
     public string $selectedFeeEmployeeId = 'all';
+
+    public string $selectedFeeServiceId = 'all'; // 'all' atau id produk jasa yang memiliki fee
 
     // Detail Modal
     public bool $showEmployeeFeeDetailModal = false;
@@ -235,6 +238,16 @@ trait HasEmployees
 
         [$windowStart, $windowEnd, $periodLabel] = $this->resolveEmployeeFeeWindow();
 
+        $serviceOptions = Product::where('tenant_id', $this->tenantId)
+            ->where('type', 'service')
+            ->where('commission_value', '>', 0)
+            ->orderBy('name')
+            ->get(['id', 'name', 'commission_type', 'commission_value']);
+
+        $selectedServiceId = $this->selectedFeeServiceId !== 'all' && $serviceOptions->contains('id', (int) $this->selectedFeeServiceId)
+            ? (int) $this->selectedFeeServiceId
+            : null;
+
         $serviceItems = OrderItem::with(['order', 'product', 'employee'])
             ->whereHas('order', function ($q) use ($windowStart, $windowEnd) {
                 $q->where('tenant_id', $this->tenantId)
@@ -242,6 +255,7 @@ trait HasEmployees
                     ->when($this->selectedOutletId, fn ($oq) => $oq->where('outlet_id', $this->selectedOutletId))
                     ->whereBetween('created_at', [$windowStart, $windowEnd]);
             })
+            ->when($selectedServiceId, fn ($q) => $q->where('product_id', $selectedServiceId))
             ->where(function ($q) {
                 $q->whereHas('product', fn ($pq) => $pq->where('type', 'service'))
                     ->orWhere('commission_amount', '>', 0)
@@ -371,6 +385,7 @@ trait HasEmployees
 
         return [
             'allEmployees' => $allEmployees,
+            'serviceOptions' => $serviceOptions,
             'employees' => $employees,
             'periodLabel' => $periodLabel,
             'weeklyRows' => $weeklyRows,

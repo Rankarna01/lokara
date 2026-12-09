@@ -118,6 +118,19 @@
                     <option value="unassigned">Belum Dipilih Pegawai</option>
                 </select>
             </div>
+
+            @if ($ed['serviceOptions']->isNotEmpty())
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">Filter Jasa:</span>
+                    <select wire:model.live="selectedFeeServiceId"
+                            class="bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 py-2 px-3 rounded-xl focus:outline-none focus:ring-1 focus:ring-orange-500">
+                        <option value="all">Semua Jasa Ber-Fee</option>
+                        @foreach ($ed['serviceOptions'] as $service)
+                            <option value="{{ $service->id }}">{{ $service->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
         </div>
 
         @if ($employeeFeePeriod === 'custom')
