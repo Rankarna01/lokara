@@ -30,6 +30,7 @@
     </tr>
     <tr><td colspan="10"></td></tr>
 
+    @if (in_array('summary', $sections))
     <!-- RINGKASAN EKSEKUTIF -->
     <tr>
         <th colspan="10" style="background-color:#FED7AA;color:#9A3412;font-size:11pt;font-weight:bold;text-align:left;">RINGKASAN LABA RUGI EKSEKUTIF</th>
@@ -76,6 +77,9 @@
     </tr>
     <tr><td colspan="10"></td></tr>
 
+    @endif
+
+    @if (in_array('products', $sections))
     <!-- TABEL 1: RINCIAN PENJUALAN PRODUK MASTER -->
     <tr>
         <th colspan="10" style="background-color:#F97316;color:#FFFFFF;font-size:11pt;font-weight:bold;text-align:left;">1. RINCIAN LABA RUGI PRODUK MASTER (RETAIL &amp; DISPLAY)</th>
@@ -119,8 +123,10 @@
     </tr>
     <tr><td colspan="10"></td></tr>
 
+    @endif
+
     <!-- TABEL 2: RINCIAN PENJUALAN MASTER LAYANAN -->
-    @if ($isSalon || !empty($serviceRows))
+    @if (in_array('services', $sections) && ($isSalon || !empty($serviceRows)))
         <tr>
             <th colspan="10" style="background-color:#F97316;color:#FFFFFF;font-size:11pt;font-weight:bold;text-align:left;">2. RINCIAN LABA RUGI MASTER LAYANAN JASA (TREATMENT &amp; STYLING)</th>
         </tr>
@@ -165,10 +171,42 @@
         <tr><td colspan="10"></td></tr>
     @endif
 
-    <!-- TABEL 3: BEBAN OPERASIONAL (OPEX) -->
-    @if ($expenseRows->isNotEmpty())
+    @if (in_array('commission', $sections) && ! empty($commissionRows))
+        @php
+            $commissionTotalSessions = array_sum(array_column($commissionRows, 'sessions_count'));
+            $commissionTotalAmount = array_sum(array_column($commissionRows, 'total_commission'));
+        @endphp
+        <tr><td colspan="10"></td></tr>
         <tr>
-            <th colspan="10" style="background-color:#F97316;color:#FFFFFF;font-size:11pt;font-weight:bold;text-align:left;">3. RINCIAN BEBAN OPERASIONAL TOKO (OPEX)</th>
+            <th colspan="10" style="background-color:#F97316;color:#FFFFFF;font-size:11pt;font-weight:bold;text-align:left;">3. RINCIAN KOMISI PEGAWAI PER LAYANAN</th>
+        </tr>
+        <tr style="background-color:#FED7AA;color:#9A3412;font-weight:bold;">
+            <th>No</th>
+            <th colspan="4">Nama Layanan</th>
+            <th colspan="2">Komisi per Sesi</th>
+            <th>Sesi</th>
+            <th colspan="2">Total Komisi</th>
+        </tr>
+        @foreach ($commissionRows as $idx => $crow)
+            <tr>
+                <td>{{ $idx + 1 }}</td>
+                <td colspan="4">{{ $crow['name'] }}</td>
+                <td colspan="2" style="mso-number-format:'\#\,\#\#0';">{{ (float) $crow['commission_per_session'] }}</td>
+                <td style="mso-number-format:'\#\,\#\#0';">{{ (float) $crow['sessions_count'] }}</td>
+                <td colspan="2" style="font-weight:bold;color:#D97706;mso-number-format:'\#\,\#\#0';">{{ (float) $crow['total_commission'] }}</td>
+            </tr>
+        @endforeach
+        <tr style="font-weight:bold;">
+            <td colspan="7" style="text-align:right;">Total Komisi Pegawai</td>
+            <td style="mso-number-format:'\#\,\#\#0';">{{ (float) $commissionTotalSessions }}</td>
+            <td colspan="2" style="color:#D97706;mso-number-format:'\#\,\#\#0';">{{ (float) $commissionTotalAmount }}</td>
+        </tr>
+    @endif
+
+    <!-- TABEL 4: BEBAN OPERASIONAL (OPEX) -->
+    @if (in_array('opex', $sections) && $expenseRows->isNotEmpty())
+        <tr>
+            <th colspan="10" style="background-color:#F97316;color:#FFFFFF;font-size:11pt;font-weight:bold;text-align:left;">4. RINCIAN BEBAN OPERASIONAL TOKO (OPEX)</th>
         </tr>
         <tr>
             <th style="background-color:#FED7AA;color:#9A3412;font-weight:bold;text-align:center;">No</th>

@@ -53,6 +53,7 @@
     </table>
 </div>
 
+@if (in_array('summary', $sections))
 <!-- Ringkasan Eksekutif -->
 <div class="summary-grid">
     <div class="summary-card">
@@ -77,6 +78,9 @@
     </div>
 </div>
 
+@endif
+
+@if (in_array('products', $sections))
 <!-- TABEL 1: PENJUALAN PRODUK MASTER -->
 <div class="section-title">1. Rincian Laba Rugi Penjualan Produk Master (Retail &amp; Display)</div>
 <table>
@@ -131,8 +135,10 @@
     @endif
 </table>
 
+@endif
+
 <!-- TABEL 2: PENJUALAN MASTER LAYANAN (KHUSUS SALON / LAYANAN) -->
-@if ($isSalon || !empty($serviceRows))
+@if (in_array('services', $sections) && ($isSalon || !empty($serviceRows)))
     <div class="section-title">2. Rincian Laba Rugi Master Layanan Jasa (Treatment &amp; Styling)</div>
     <table>
         <thead>
@@ -192,9 +198,46 @@
     </table>
 @endif
 
-<!-- TABEL 3: BEBAN OPERASIONAL (OPEX) -->
-@if ($expenseRows->isNotEmpty())
-    <div class="section-title">3. Daftar Pengeluaran &amp; Beban Operasional (OPEX)</div>
+@if (in_array('commission', $sections) && ! empty($commissionRows))
+    @php
+        $commissionTotalSessions = array_sum(array_column($commissionRows, 'sessions_count'));
+        $commissionTotalAmount = array_sum(array_column($commissionRows, 'total_commission'));
+    @endphp
+    <div class="section-title">3. Rincian Komisi Pegawai per Layanan</div>
+    <table>
+        <thead>
+            <tr>
+                <th style="width:25px;" class="center">No</th>
+                <th>Nama Layanan</th>
+                <th class="right">Komisi per Sesi</th>
+                <th class="center">Sesi</th>
+                <th class="right">Total Komisi</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($commissionRows as $idx => $crow)
+                <tr>
+                    <td class="center">{{ $idx + 1 }}</td>
+                    <td><strong>{{ $crow['name'] }}</strong></td>
+                    <td class="right">Rp {{ number_format($crow['commission_per_session'], 0, ',', '.') }}</td>
+                    <td class="center">{{ number_format($crow['sessions_count'], 0, ',', '.') }}</td>
+                    <td class="right fee">Rp {{ number_format($crow['total_commission'], 0, ',', '.') }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+        <tfoot>
+            <tr class="total-row">
+                <td colspan="3" class="right">Total Komisi Pegawai</td>
+                <td class="center">{{ number_format($commissionTotalSessions, 0, ',', '.') }}</td>
+                <td class="right">Rp {{ number_format($commissionTotalAmount, 0, ',', '.') }}</td>
+            </tr>
+        </tfoot>
+    </table>
+@endif
+
+<!-- TABEL 4: BEBAN OPERASIONAL (OPEX) -->
+@if (in_array('opex', $sections) && $expenseRows->isNotEmpty())
+    <div class="section-title">4. Daftar Pengeluaran &amp; Beban Operasional (OPEX)</div>
     <table>
         <thead>
             <tr>

@@ -9,6 +9,43 @@ use Illuminate\Support\Str;
 
 trait HasFinanceExports
 {
+    /** @var list<string> */
+    public const FINANCE_EXPORT_SECTIONS = ['summary', 'products', 'services', 'commission', 'opex'];
+
+    public bool $showFinanceExportModal = false;
+
+    public string $financeExportFormat = 'excel';
+
+    /** @var list<string> */
+    public array $financeExportSections = self::FINANCE_EXPORT_SECTIONS;
+
+    public function openFinanceExportModal(string $format): void
+    {
+        $this->financeExportFormat = $format === 'pdf' ? 'pdf' : 'excel';
+        $this->financeExportSections = self::FINANCE_EXPORT_SECTIONS;
+        $this->showFinanceExportModal = true;
+    }
+
+    public function closeFinanceExportModal(): void
+    {
+        $this->showFinanceExportModal = false;
+    }
+
+    public function confirmFinanceExport()
+    {
+        if (empty($this->resolvedFinanceExportSections())) {
+            $this->showToast('Pilih minimal satu komponen untuk dicetak.');
+
+            return null;
+        }
+
+        $this->showFinanceExportModal = false;
+
+        return $this->financeExportFormat === 'pdf'
+            ? $this->exportFinancePdf()
+            : $this->exportFinanceExcel();
+    }
+
     public function exportFinanceExcel()
     {
         $data = $this->getFinanceExportViewData();
@@ -45,8 +82,22 @@ trait HasFinanceExports
         $data['isSalon'] = $tenant?->isSalon() || $tenant?->hasFeature('has_services');
         $data['generatedAt'] = now()->format('d M Y, H:i').' WIB';
         $data['activeSubTab'] = $this->financeSubTab;
+        $data['sections'] = $this->resolvedFinanceExportSections();
 
         return $data;
+    }
+
+    /**
+     * Section yang dipilih untuk dicetak, sesuai urutan laporan. Nilai tidak dikenal diabaikan.
+     *
+     * @return list<string>
+     */
+    private function resolvedFinanceExportSections(): array
+    {
+        return array_values(array_filter(
+            self::FINANCE_EXPORT_SECTIONS,
+            fn (string $section) => in_array($section, $this->financeExportSections, true),
+        ));
     }
 
     private function financeExportTenantSlug(): string
@@ -54,4 +105,3 @@ trait HasFinanceExports
         return Tenant::find($this->tenantId)?->slug ?? 'tenant';
     }
 }
-

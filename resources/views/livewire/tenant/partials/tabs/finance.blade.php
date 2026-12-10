@@ -1,5 +1,70 @@
 <div class="space-y-6"
      @open-finance-pdf.window="window.open($event.detail.url, '_blank')">
+
+    <!-- Modal Pilih Komponen Cetak (Excel / PDF) -->
+    @if ($showFinanceExportModal)
+        @php
+            $isPdfExport = $financeExportFormat === 'pdf';
+            $financeExportOptions = [
+                ['key' => 'summary', 'label' => 'Ringkasan Laba Rugi', 'desc' => 'Total omzet, HPP & komisi, OPEX, dan laba bersih'],
+                ['key' => 'products', 'label' => 'Rincian Produk Master', 'desc' => 'Penjualan, HPP, dan laba kotor per produk'],
+                ['key' => 'services', 'label' => 'Rincian Master Layanan Jasa', 'desc' => 'Omzet, modal bahan, komisi, dan laba per layanan'],
+                ['key' => 'commission', 'label' => 'Rincian Komisi Pegawai', 'desc' => 'Komisi per layanan dan total sesi'],
+                ['key' => 'opex', 'label' => 'Beban Operasional (OPEX)', 'desc' => 'Daftar pengeluaran toko pada periode terpilih'],
+            ];
+        @endphp
+        <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in duration-150">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/80">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl {{ $isPdfExport ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600' }} flex items-center justify-center text-sm shadow-xs">
+                            <i class="fa-solid {{ $isPdfExport ? 'fa-file-pdf' : 'fa-file-excel' }}"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Pilih Komponen Cetak</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Centang bagian laporan yang ingin ikut dicetak ke {{ $isPdfExport ? 'PDF' : 'Excel' }}.</p>
+                        </div>
+                    </div>
+                    <button type="button" wire:click="closeFinanceExportModal" class="text-slate-400 hover:text-slate-600 cursor-pointer" title="Tutup">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="p-6 space-y-2">
+                    @foreach ($financeExportOptions as $option)
+                        <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-orange-50/60 cursor-pointer transition">
+                            <input type="checkbox" value="{{ $option['key'] }}" wire:model="financeExportSections"
+                                   class="mt-0.5 rounded border-slate-300 text-orange-500 focus:ring-orange-500">
+                            <span>
+                                <span class="block text-xs font-bold text-slate-800">{{ $option['label'] }}</span>
+                                <span class="block text-[11px] text-slate-500">{{ $option['desc'] }}</span>
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/80">
+                    <div class="flex items-center gap-3 text-xs font-semibold">
+                        <button type="button" wire:click="$set('financeExportSections', ['summary', 'products', 'services', 'commission', 'opex'])"
+                                class="text-orange-600 hover:text-orange-700 cursor-pointer">Pilih semua</button>
+                        <span class="text-slate-300">|</span>
+                        <button type="button" wire:click="$set('financeExportSections', [])"
+                                class="text-slate-500 hover:text-slate-700 cursor-pointer">Kosongkan</button>
+                        <span class="text-slate-400 font-medium">{{ count($financeExportSections) }} dari 5 dipilih</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" wire:click="closeFinanceExportModal"
+                                class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold transition cursor-pointer">Batal</button>
+                        <button type="button" wire:click="confirmFinanceExport" wire:loading.attr="disabled" wire:target="confirmFinanceExport"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl {{ $isPdfExport ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700' }} disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+                            <i class="fa-solid {{ $isPdfExport ? 'fa-print' : 'fa-file-arrow-down' }} text-xs"></i>
+                            <span>{{ $isPdfExport ? 'Cetak PDF' : 'Export Excel' }}</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
     <!-- Header Title Bar -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
         <div>
@@ -15,12 +80,12 @@
             <p class="text-xs text-slate-500 mt-0.5">Analisis keuntungan bersih: Pendapatan dikurangi Biaya HPP/Modal Bahan, Komisi Staf, dan Beban Operasional (OPEX).</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            <button wire:click="exportFinanceExcel" wire:loading.attr="disabled" wire:target="exportFinanceExcel"
+            <button wire:click="openFinanceExportModal('excel')"
                 class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
                 <i class="fa-solid fa-file-excel text-xs"></i>
                 <span>Export Excel</span>
             </button>
-            <button wire:click="exportFinancePdf" wire:loading.attr="disabled" wire:target="exportFinancePdf"
+            <button wire:click="openFinanceExportModal('pdf')"
                 class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
                 <i class="fa-solid fa-file-pdf text-xs"></i>
                 <span>Cetak PDF</span>
