@@ -42,7 +42,7 @@ class FinanceProfitLossPeriodTest extends TestCase
 
         $component = Livewire::actingAs($owner, 'web')
             ->test(BackofficeDashboard::class)
-            ->call('switchTab', 'finance')
+            ->call('openFinanceSection', 'opex')
             ->set('financeDateFilter', 'all')
             ->call('setFinancePeriodMode', 'opex', 'day')
             ->set('financePeriods.opex.date', now()->toDateString())
@@ -146,7 +146,7 @@ class FinanceProfitLossPeriodTest extends TestCase
 
         Livewire::actingAs($owner, 'web')
             ->test(BackofficeDashboard::class)
-            ->call('switchTab', 'finance')
+            ->call('openFinanceSection', 'opex')
             ->set('financeDateFilter', 'all')
             ->call('setFinancePeriodMode', 'opex', 'day')
             ->set('financePeriods.opex.date', now()->subDays(3)->toDateString())

@@ -1,6 +1,8 @@
 {{-- Dropdown filter dengan kolom pencarian. Parameter: $model (nama properti Livewire), $options ([['value' => string, 'label' => string, 'meta' => ?string]]), $placeholder --}}
 @php
-    $currentValue = (string) (${$model} ?? 'all');
+    $currentValue = (string) (data_get($this, $model) ?? 'all');
+    $wrapperWidth = $width ?? 'w-full sm:w-64';
+    $panelAlign = $align ?? 'right-0';
 @endphp
 
 <div x-data="{
@@ -25,7 +27,7 @@
     @click.outside="open = false; search = ''"
     @keydown.escape.window="open = false; search = ''"
     x-effect="if (open) $nextTick(() => $refs.searchInput?.focus())"
-    class="relative w-full sm:w-64">
+    class="relative {{ $wrapperWidth }}">
     <button type="button" @click="open = !open"
             class="w-full flex items-center justify-between gap-2 bg-slate-50 hover:bg-white border border-slate-200 text-xs font-semibold text-slate-700 py-2 px-3 rounded-xl focus:outline-none focus:ring-1 focus:ring-orange-500 transition cursor-pointer">
         <span class="truncate" x-text="selected?.label ?? '{{ $placeholder }}'"></span>
@@ -33,7 +35,7 @@
     </button>
 
     <div x-show="open" x-transition.opacity.duration.150ms x-cloak
-         class="absolute right-0 z-40 mt-1.5 w-full sm:w-72 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+         class="absolute {{ $panelAlign }} z-40 mt-1.5 w-full sm:w-72 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
         <div class="p-2 border-b border-slate-100">
             <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400"></i>

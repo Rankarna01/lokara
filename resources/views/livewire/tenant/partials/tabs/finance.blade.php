@@ -65,6 +65,24 @@
             </div>
         </div>
     @endif
+    @php
+            $financeSectionMeta = [
+                'products' => ['Penjualan Produk Master', 'Analisis profitabilitas per produk retail', 'fa-box'],
+                'services' => ['Penjualan Master Layanan', 'Analisis profitabilitas per layanan jasa', 'fa-scissors'],
+                'categories' => ['Kategori Layanan', 'Rekap omzet, komisi, dan laba per kategori layanan', 'fa-layer-group'],
+                'commission' => ['Komisi Pegawai', 'Rincian komisi pegawai per layanan', 'fa-user-tie'],
+                'opex' => ['Biaya Operasional (OPEX)', 'Pengeluaran rutin outlet', 'fa-receipt'],
+                'calculator' => ['Kalkulator Pendapatan', 'Simulasi pendapatan dari kategori dan produk pilihan', 'fa-calculator'],
+            ];
+        @endphp
+    @php
+        $financeHasServices = $tenant?->isSalon() || $tenant?->hasFeature('has_services');
+        $financeSection = $financeSectionMeta[$financeSubTab] ?? $financeSectionMeta['products'];
+        if (! $financeHasServices && $financeSubTab !== 'calculator') {
+            $financeSection = ['Ringkasan & Biaya Operasional', 'Laba rugi toko dan pengeluaran rutin outlet', 'fa-file-invoice-dollar'];
+        }
+    @endphp
+
     <!-- Header Title Bar -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
         <div>
@@ -78,8 +96,13 @@
                 @endif
             </div>
             <p class="text-xs text-slate-500 mt-0.5">Analisis keuntungan bersih: Pendapatan dikurangi Biaya HPP/Modal Bahan, Komisi Staf, dan Beban Operasional (OPEX).</p>
+            <div class="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-orange-600">
+                <i class="fa-solid {{ $financeSection[2] }} text-[11px]"></i>
+                <span>{{ $financeSection[0] }}</span>
+                <span class="text-slate-400 font-normal">— {{ $financeSection[1] }}</span>
+            </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap md:flex-nowrap items-center justify-end gap-2 shrink-0 md:ml-auto [&>button]:whitespace-nowrap">
             <button wire:click="openFinanceExportModal('excel')"
                 class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
                 <i class="fa-solid fa-file-excel text-xs"></i>
@@ -106,6 +129,7 @@
         @endphp
 
         <!-- Top Overview Waterfall for Salon & Barbershop -->
+        @if ($financeSubTab !== 'calculator')
         <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
@@ -113,6 +137,13 @@
                     <p class="text-xs text-slate-400">Periode: <span class="font-semibold text-slate-700">{{ $fd['dateFilterLabel'] }}</span></p>
                 </div>
                 <div class="flex items-center gap-2">
+                    <select wire:model.live="financeDateFilter" title="Periode ringkasan"
+                        class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 focus:ring-1 focus:ring-orange-500 focus:bg-white focus:outline-none transition">
+                        <option value="this_month">Periode Berjalan</option>
+                        <option value="today">Hari Ini</option>
+                        <option value="7_days">7 Hari Terakhir</option>
+                        <option value="all">Semua Periode</option>
+                    </select>
                     <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
                         Margin Kotor: {{ $fd['combinedMargin'] }}%
                     </span>
@@ -162,49 +193,12 @@
                 </div>
             </div>
         </div>
+        @endif
 
-        <!-- 2 TABS UTAMA: PENJUALAN PRODUK MASTER & PENJUALAN MASTER LAYANAN -->
+
         <div class="space-y-4">
-            <!-- Tab Navigation Header -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-3">
-                <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
-                    <!-- Tab 1: Penjualan Produk Master -->
-                    <button wire:click="setFinanceSubTab('products')"
-                        class="px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition cursor-pointer {{ $financeSubTab === 'products' ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        <i class="fa-solid fa-box text-sm"></i>
-                        <span>1. Penjualan Produk Master</span>
-                        <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] {{ $financeSubTab === 'products' ? 'bg-orange-100 text-orange-700' : 'bg-slate-200 text-slate-600' }}">
-                            {{ $fd['totalProductRows'] ?? count($fd['productRows']) }} Produk
-                        </span>
-                    </button>
 
-                    <!-- Tab 2: Penjualan Master Layanan -->
-                    <button wire:click="setFinanceSubTab('services')"
-                        class="px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition cursor-pointer {{ $financeSubTab === 'services' ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        <i class="fa-solid fa-scissors text-sm"></i>
-                        <span>2. Penjualan Master Layanan</span>
-                        <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] {{ $financeSubTab === 'services' ? 'bg-orange-100 text-orange-700' : 'bg-slate-200 text-slate-600' }}">
-                            {{ $fd['totalServiceRows'] ?? count($fd['serviceRows']) }} Layanan
-                        </span>
-                    </button>
-
-                    <!-- Tab 3: Komisi Pegawai -->
-                    <button wire:click="setFinanceSubTab('commission')"
-                        class="px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition cursor-pointer {{ $financeSubTab === 'commission' ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        <i class="fa-solid fa-user-tie text-sm"></i>
-                        <span>3. Komisi Pegawai</span>
-                        <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] {{ $financeSubTab === 'commission' ? 'bg-orange-100 text-orange-700' : 'bg-slate-200 text-slate-600' }}">
-                            {{ $fd['commissionSummary']['service_count'] }} Layanan
-                        </span>
-                    </button>
-                </div>
-
-                <div class="text-xs text-slate-500 font-medium">
-                    Analisis Profitabilitas Per {{ $financeSubTab === 'products' ? 'Produk Retail' : 'Layanan Jasa & Komisi' }}
-                </div>
-            </div>
-
-            @if ($financeSubTab !== 'commission')
+            @if (in_array($financeSubTab, ['products', 'services', 'categories'], true))
             <!-- Toolbar: Filtering, Searching & Sorting -->
             <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -213,7 +207,7 @@
                         <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
                         <input type="text"
                             wire:model.live.debounce.300ms="financeSearch"
-                            placeholder="{{ $financeSubTab === 'products' ? 'Cari nama produk, SKU, kategori...' : 'Cari layanan jasa, tag, kategori...' }}"
+                            placeholder="{{ match ($financeSubTab) { 'products' => 'Cari nama produk, SKU, kategori...', 'categories' => 'Cari nama kategori layanan...', default => 'Cari layanan jasa, tag, kategori...' } }}"
                             class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs focus:ring-1 focus:ring-orange-500 focus:bg-white focus:outline-none transition" />
                         @if ($financeSearch)
                             <button wire:click="$set('financeSearch', '')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
@@ -222,42 +216,34 @@
                         @endif
                     </div>
 
-                    <!-- Category Filter Dropdown -->
-                    <div class="w-full sm:w-48">
-                        <select wire:model.live="financeCategoryFilter"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 focus:ring-1 focus:ring-orange-500 focus:bg-white focus:outline-none transition">
-                            <option value="all">Semua Kategori</option>
-                            @foreach ($fd['activeCategories'] as $cat)
-                                <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                    @php
+                        $financeSortOptions = [
+                            ['value' => 'profit_desc', 'label' => 'Laba Terbesar', 'meta' => null],
+                            ['value' => 'qty_desc', 'label' => $financeSubTab === 'products' ? 'Terjual Terbanyak' : 'Sesi Terbanyak', 'meta' => null],
+                            ['value' => 'sales_desc', 'label' => 'Omzet Tertinggi', 'meta' => null],
+                            $financeSubTab === 'products'
+                                ? ['value' => 'margin_desc', 'label' => 'Margin Tertinggi (%)', 'meta' => null]
+                                : ['value' => 'commission_desc', 'label' => 'Komisi Terbesar', 'meta' => null],
+                            ['value' => 'name_asc', 'label' => 'Nama (A - Z)', 'meta' => null],
+                        ];
+                    @endphp
 
-                    <!-- Date Period Filter -->
-                    <div class="w-full sm:w-44">
-                        <select wire:model.live="financeDateFilter"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 focus:ring-1 focus:ring-orange-500 focus:bg-white focus:outline-none transition">
-                            <option value="this_month">Bulan Ini</option>
-                            <option value="today">Hari Ini</option>
-                            <option value="7_days">7 Hari Terakhir</option>
-                            <option value="all">Semua Periode</option>
-                        </select>
-                    </div>
+                    <!-- Category Filter Dropdown (dengan pencarian) -->
+                    @if ($financeSubTab !== 'categories')
+                        @php
+                            $financeCategoryOptions = [['value' => 'all', 'label' => $financeSubTab === 'products' ? 'Semua Kategori Produk' : 'Semua Kategori Layanan', 'meta' => null]];
+                            foreach ($fd['activeCategories'] as $cat) {
+                                $financeCategoryOptions[] = ['value' => (string) $cat->id, 'label' => $cat->name, 'meta' => null];
+                            }
+                        @endphp
+                        <div wire:key="finance-category-filter-{{ $financeSubTab }}">
+                            @include('livewire.tenant.partials.searchable-select', ['model' => 'financeCategoryFilter', 'options' => $financeCategoryOptions, 'placeholder' => 'Semua Kategori'])
+                        </div>
+                    @endif
 
-                    <!-- Sort By Filter -->
-                    <div class="w-full sm:w-44">
-                        <select wire:model.live="financeSortBy"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 focus:ring-1 focus:ring-orange-500 focus:bg-white focus:outline-none transition">
-                            <option value="profit_desc">Laba Terbesar</option>
-                            <option value="qty_desc">{{ $financeSubTab === 'products' ? 'Terjual Terbanyak' : 'Sesi Terbanyak' }}</option>
-                            <option value="sales_desc">Omzet Tertinggi</option>
-                            @if ($financeSubTab === 'products')
-                                <option value="margin_desc">Margin Tertinggi (%)</option>
-                            @else
-                                <option value="commission_desc">Komisi Terbesar</option>
-                            @endif
-                            <option value="name_asc">Nama (A - Z)</option>
-                        </select>
+                    <!-- Sort By Filter (dengan pencarian) -->
+                    <div wire:key="finance-sort-filter-{{ $financeSubTab }}">
+                        @include('livewire.tenant.partials.searchable-select', ['model' => 'financeSortBy', 'options' => $financeSortOptions, 'placeholder' => 'Laba Terbesar'])
                     </div>
                 </div>
 
@@ -596,8 +582,12 @@
             @if ($financeSubTab === 'commission')
                 @include('livewire.tenant.partials.tabs.finance-commission', ['fd' => $fd])
             @endif
+
+            @if ($financeSubTab === 'categories')
+                @include('livewire.tenant.partials.tabs.finance-categories', ['fd' => $fd])
+            @endif
         </div>
-    @else
+    @elseif ($financeSubTab !== 'calculator')
         <!-- Standard P&L Waterfall Card (Non-salon / General F&B) -->
         <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
             <div>
@@ -632,6 +622,17 @@
         </div>
     @endif
 
+    @if ($financeSubTab === 'calculator')
+        @include('livewire.tenant.partials.tabs.finance-calculator')
+    @endif
+
+    @php
+        $showOpexSection = ($tenant?->isSalon() || $tenant?->hasFeature('has_services'))
+            ? $financeSubTab === 'opex'
+            : $financeSubTab !== 'calculator';
+    @endphp
+
+    @if ($showOpexSection)
     @include('livewire.tenant.partials.tabs.finance-period-filter', ['periodKey' => 'opex', 'periodLabel' => $financeData['opexPeriodLabel']])
 
     <!-- Statistik OPEX (ikut filter periode tabel OPEX) -->
@@ -745,4 +746,5 @@
             </div>
         @endif
     </div>
+@endif
 </div>

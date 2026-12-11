@@ -37,7 +37,14 @@ trait HasExpenses
     public string $expenseNotes = '';
 
     // Sub-tab for Salon / Barbershop Laba Rugi
-    public string $financeSubTab = 'products'; // 'products' (penjualan produk master), 'services' (penjualan master layanan), 'commission' (komisi pegawai)
+    public string $financeSubTab = 'products'; // products, services, categories, commission, opex, calculator
+
+    /**
+     * Baris kalkulator pendapatan: kategori, produk/jasa, dan jumlah.
+     *
+     * @var array<int, array{category_id: string, product_id: string, qty: int|string}>
+     */
+    public array $calculatorLines = [];
 
     // Filter periode tambahan per tabel (irisan dengan filter periode global). Default 'all' = tampilan tidak berubah.
     /** @var array<string, array{mode: string, date: string, month: string, start: string, end: string}> */
@@ -56,9 +63,28 @@ trait HasExpenses
 
     public int $financeExpensePerPage = 10;
 
+    /**
+     * @return list<string>
+     */
+    public function financeSections(): array
+    {
+        return ['products', 'services', 'categories', 'commission', 'opex', 'calculator'];
+    }
+
+    public function openFinanceSection(string $section): void
+    {
+        $this->switchTab('finance');
+        $this->setFinanceSubTab($section);
+    }
+
     public function setFinanceSubTab(string $tab): void
     {
-        $this->financeSubTab = in_array($tab, ['products', 'services', 'commission'], true) ? $tab : 'products';
+        $this->financeSubTab = in_array($tab, $this->financeSections(), true) ? $tab : 'products';
+        $this->financeSearch = '';
+
+        if ($this->financeSubTab === 'calculator' && empty($this->calculatorLines)) {
+            $this->addCalculatorLine();
+        }
         $this->financeCategoryFilter = 'all';
         $this->resetPage('financeProductsPage');
         $this->resetPage('financeServicesPage');
@@ -87,6 +113,7 @@ trait HasExpenses
         $this->financeDateFilter = 'this_month';
         $this->financeSortBy = 'profit_desc';
         $this->financePeriods = [];
+        $this->resetPage('financeCommissionPage');
         $this->resetPage('financeProductsPage');
         $this->resetPage('financeServicesPage');
         $this->resetPage('expensesPage');
@@ -308,10 +335,15 @@ trait HasExpenses
             ? $expenseOrder(clone $expenseQuery)->get()
             : $expenseOrder(clone $expenseQuery)->paginate($this->financeExpensePerPage, ['*'], 'expensesPage');
 
+        // Rekap per kategori layanan (periode tabel kategori)
+        $categoryWindow = $this->financeTableWindow('categories', $dateStart);
+        $categoryServiceRows = $this->buildServiceRows($masterServices, $this->soldItemsByProduct($categoryWindow['start'], $categoryWindow['end']));
+        $serviceCategoryRows = $this->summarizeServiceCategories($categoryServiceRows);
+
         // Categories list for active subtab filter
         $activeCategories = Category::where('tenant_id', $this->tenantId)
             ->whereHas('products', function ($q) {
-                if ($this->financeSubTab === 'services') {
+                if (in_array($this->financeSubTab, ['services', 'categories', 'commission'], true)) {
                     $q->where('type', 'service');
                 } else {
                     $q->where('type', '!=', 'service');
@@ -355,6 +387,184 @@ trait HasExpenses
             'totalOpex' => $totalOpex,
             'combinedNetProfit' => $combinedNetProfit,
             'activeCategories' => $activeCategories,
+            'serviceCategoryRows' => $serviceCategoryRows,
+            'serviceCategoryPeriodLabel' => $this->financePeriodLabel('categories'),
+        ];
+    }
+
+    /**
+     * Rekap layanan per kategori, mengikuti pencarian dan urutan tabel.
+     *
+     * @param  array<int, array<string, mixed>>  $serviceRows
+     * @return list<array{category_id: mixed, category_name: string, service_count: int, active_service_count: int, sessions_count: float, gross_sales: float, total_material_cost: float, total_commission: float, net_profit: float, margin_pct: float, share_pct: float}>
+     */
+    private function summarizeServiceCategories(array $serviceRows): array
+    {
+        $groups = [];
+        foreach ($serviceRows as $row) {
+            $key = (string) ($row['category_id'] ?? 'none');
+            $groups[$key] ??= [
+                'category_id' => $row['category_id'],
+                'category_name' => $row['category_name'],
+                'service_count' => 0,
+                'active_service_count' => 0,
+                'sessions_count' => 0.0,
+                'gross_sales' => 0.0,
+                'total_material_cost' => 0.0,
+                'total_commission' => 0.0,
+                'net_profit' => 0.0,
+            ];
+            $groups[$key]['service_count']++;
+            $groups[$key]['active_service_count'] += $row['sessions_count'] > 0 ? 1 : 0;
+            $groups[$key]['sessions_count'] += (float) $row['sessions_count'];
+            $groups[$key]['gross_sales'] += (float) $row['gross_sales'];
+            $groups[$key]['total_material_cost'] += (float) $row['total_material_cost'];
+            $groups[$key]['total_commission'] += (float) $row['total_commission'];
+            $groups[$key]['net_profit'] += (float) $row['net_profit'];
+        }
+
+        $totalSales = array_sum(array_column($groups, 'gross_sales'));
+        $rows = array_map(function (array $group) use ($totalSales) {
+            $group['margin_pct'] = $group['gross_sales'] > 0 ? round(($group['net_profit'] / $group['gross_sales']) * 100, 1) : 0.0;
+            $group['share_pct'] = $totalSales > 0 ? round(($group['gross_sales'] / $totalSales) * 100, 1) : 0.0;
+
+            return $group;
+        }, array_values($groups));
+
+        if (! empty($this->financeSearch)) {
+            $keyword = mb_strtolower(trim($this->financeSearch));
+            $rows = array_values(array_filter($rows, fn ($row) => str_contains(mb_strtolower($row['category_name']), $keyword)));
+        }
+
+        usort($rows, fn ($a, $b) => match ($this->financeSortBy) {
+            'qty_desc' => $b['sessions_count'] <=> $a['sessions_count'],
+            'sales_desc' => $b['gross_sales'] <=> $a['gross_sales'],
+            'commission_desc' => $b['total_commission'] <=> $a['total_commission'],
+            'name_asc' => strcasecmp($a['category_name'], $b['category_name']),
+            default => $b['net_profit'] <=> $a['net_profit'],
+        });
+
+        return $rows;
+    }
+
+    public function showCategoryServices(int|string $categoryId): void
+    {
+        $this->setFinanceSubTab('services');
+        $this->financeCategoryFilter = (string) $categoryId;
+    }
+
+    public function addCalculatorLine(): void
+    {
+        $this->calculatorLines[] = ['category_id' => '', 'product_id' => '', 'qty' => 1];
+    }
+
+    public function removeCalculatorLine(int $index): void
+    {
+        unset($this->calculatorLines[$index]);
+        $this->calculatorLines = array_values($this->calculatorLines);
+    }
+
+    public function resetCalculator(): void
+    {
+        $this->calculatorLines = [];
+        $this->addCalculatorLine();
+    }
+
+    public function updatedCalculatorLines(mixed $value, string $key): void
+    {
+        [$index, $field] = array_pad(explode('.', $key), 2, null);
+
+        if ($field === 'category_id' && isset($this->calculatorLines[$index])) {
+            $this->calculatorLines[$index]['product_id'] = '';
+        }
+    }
+
+    /**
+     * Data kalkulator pendapatan: pilihan kategori/produk dan rincian tiap baris.
+     *
+     * @return array{categories: Collection<int, Category>, productsByCategory: array<string, list<array{id: int, name: string, type: string, price: float}>>, rows: list<array<string, mixed>>, totals: array{qty: float, revenue: float, cost: float, profit: float, margin_pct: float}}
+     */
+    public function getRevenueCalculatorData(): array
+    {
+        if (empty($this->calculatorLines)) {
+            $this->addCalculatorLine();
+        }
+
+        $products = Product::with('category')
+            ->where('tenant_id', $this->tenantId)
+            ->orderBy('name')
+            ->get();
+
+        $categories = Category::where('tenant_id', $this->tenantId)
+            ->whereIn('id', $products->pluck('category_id')->filter()->unique())
+            ->orderBy('name')
+            ->get();
+
+        $productsByCategory = [];
+        foreach ($products as $product) {
+            $productsByCategory[(string) $product->category_id][] = [
+                'id' => $product->id,
+                'name' => $product->name,
+                'type' => $product->type === 'service' ? 'service' : 'product',
+                'price' => (float) $product->base_price,
+            ];
+        }
+
+        $selectedIds = collect($this->calculatorLines)->pluck('product_id')->filter()->map(fn ($id) => (int) $id)->unique();
+        $selectedProducts = $products->whereIn('id', $selectedIds);
+        $unitRows = [];
+        foreach ($this->buildProductRows($selectedProducts->where('type', '!=', 'service'), []) as $row) {
+            $unitRows[$row['id']] = ['type' => 'Produk', 'price' => (float) $row['unit_price'], 'cost' => (float) $row['unit_cost'], 'commission' => 0.0, 'category_name' => $row['category_name'], 'name' => $row['name']];
+        }
+        foreach ($this->buildServiceRows($selectedProducts->where('type', 'service'), []) as $row) {
+            $unitRows[$row['id']] = ['type' => 'Jasa', 'price' => (float) $row['tarif'], 'cost' => (float) $row['unit_material_cost'], 'commission' => (float) $row['commission_per_session'], 'category_name' => $row['category_name'], 'name' => $row['name']];
+        }
+
+        $rows = [];
+        foreach ($this->calculatorLines as $index => $line) {
+            $unit = $unitRows[(int) ($line['product_id'] ?? 0)] ?? null;
+            if (! $unit) {
+                continue;
+            }
+
+            $qty = max(0, (float) ($line['qty'] ?? 0));
+            $revenue = $unit['price'] * $qty;
+            $cost = ($unit['cost'] + $unit['commission']) * $qty;
+
+            $rows[] = [
+                'index' => $index,
+                'name' => $unit['name'],
+                'category_name' => $unit['category_name'],
+                'type' => $unit['type'],
+                'qty' => $qty,
+                'unit_price' => $unit['price'],
+                'unit_cost' => $unit['cost'],
+                'unit_commission' => $unit['commission'],
+                'revenue' => $revenue,
+                'material_cost' => $unit['cost'] * $qty,
+                'commission' => $unit['commission'] * $qty,
+                'total_cost' => $cost,
+                'profit' => $revenue - $cost,
+                'margin_pct' => $revenue > 0 ? round((($revenue - $cost) / $revenue) * 100, 1) : 0.0,
+            ];
+        }
+
+        $totalRevenue = array_sum(array_column($rows, 'revenue'));
+        $totalCost = array_sum(array_column($rows, 'total_cost'));
+
+        return [
+            'categories' => $categories,
+            'productsByCategory' => $productsByCategory,
+            'rows' => $rows,
+            'totals' => [
+                'qty' => array_sum(array_column($rows, 'qty')),
+                'revenue' => $totalRevenue,
+                'material_cost' => array_sum(array_column($rows, 'material_cost')),
+                'commission' => array_sum(array_column($rows, 'commission')),
+                'cost' => $totalCost,
+                'profit' => $totalRevenue - $totalCost,
+                'margin_pct' => $totalRevenue > 0 ? round((($totalRevenue - $totalCost) / $totalRevenue) * 100, 1) : 0.0,
+            ],
         ];
     }
 
@@ -363,7 +573,7 @@ trait HasExpenses
      */
     private function financePeriodKeys(): array
     {
-        return ['products', 'services', 'commission', 'opex'];
+        return ['products', 'services', 'categories', 'commission', 'opex'];
     }
 
     /**
@@ -411,7 +621,7 @@ trait HasExpenses
     }
 
     /**
-     * Irisan periode global (dateStart) dengan periode tabel. Mode 'all' = tanpa batas tambahan.
+     * Periode tabel. Mode 'all' mengikuti periode ringkasan; mode lain memakai rentang tabel itu sendiri.
      *
      * @return array{start: ?Carbon, end: ?Carbon}
      */
@@ -419,12 +629,11 @@ trait HasExpenses
     {
         $period = $this->resolveFinancePeriod($key);
 
-        $start = $globalStart;
-        if ($period['start'] && (! $start || $period['start']->gt($start))) {
-            $start = $period['start'];
+        if ($period['start'] === null && $period['end'] === null) {
+            return ['start' => $globalStart, 'end' => null];
         }
 
-        return ['start' => $start, 'end' => $period['end']];
+        return ['start' => $period['start'], 'end' => $period['end']];
     }
 
     private function financePeriodLabel(string $key): string
@@ -451,7 +660,7 @@ trait HasExpenses
             'week' => $this->resolveFinanceWeek($config['date']),
             'month' => $this->resolveFinanceMonth($config['month']),
             'range' => $this->resolveFinanceCustomRange($config['start'], $config['end']),
-            default => ['start' => null, 'end' => null, 'label' => 'Semua Periode'],
+            default => ['start' => null, 'end' => null, 'label' => 'Ikuti Ringkasan: '.$this->financeGlobalPeriodLabel()],
         };
     }
 
@@ -491,6 +700,16 @@ trait HasExpenses
             $end,
             $this->financeCycleLabel($start, $end, $tenant->financePeriodStartDay()),
         );
+    }
+
+    private function financeGlobalPeriodLabel(): string
+    {
+        return match ($this->financeDateFilter) {
+            'today' => 'Hari Ini',
+            '7_days' => '7 Hari Terakhir',
+            'this_month' => $this->financeCurrentCycleLabel(now()),
+            default => 'Semua Periode',
+        };
     }
 
     private function financeCurrentCycleLabel(Carbon $now): string

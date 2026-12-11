@@ -147,6 +147,36 @@
                         </div>
                     </button>
 
+                    @php
+                        $financeHasServices = $tenant?->isSalon() || $tenant?->hasFeature('has_services');
+                        $financeSubMenus = $financeHasServices
+                            ? [
+                                'products' => ['Penjualan Produk', 'fa-box'],
+                                'services' => ['Penjualan Layanan', 'fa-scissors'],
+                                'categories' => ['Kategori Layanan', 'fa-layer-group'],
+                                'commission' => ['Komisi Pegawai', 'fa-user-tie'],
+                                'opex' => ['Biaya Operasional', 'fa-receipt'],
+                                'calculator' => ['Kalkulator Pendapatan', 'fa-calculator'],
+                            ]
+                            : [
+                                'opex' => ['Ringkasan & Biaya Operasional', 'fa-receipt'],
+                                'calculator' => ['Kalkulator Pendapatan', 'fa-calculator'],
+                            ];
+                    @endphp
+                    <div x-show="sidebarOpen" x-transition.opacity.duration.200ms class="ml-5 pl-3 border-l border-slate-100 space-y-0.5">
+                        @foreach ($financeSubMenus as $sectionKey => $sectionMeta)
+                            @php
+                                $isActiveFinanceSection = $activeTab === 'finance'
+                                    && ($financeSubTab === $sectionKey || (! $financeHasServices && $sectionKey === 'opex' && $financeSubTab !== 'calculator'));
+                            @endphp
+                            <button wire:click="openFinanceSection('{{ $sectionKey }}')"
+                                class="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer {{ $isActiveFinanceSection ? 'bg-orange-50 text-orange-600 font-semibold' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900' }}">
+                                <i class="fa-solid {{ $sectionMeta[1] }} w-4 text-center text-[11px] {{ $isActiveFinanceSection ? 'text-orange-500' : 'text-slate-400' }}"></i>
+                                <span>{{ $sectionMeta[0] }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+
                     <div x-show="sidebarOpen" x-transition.opacity.duration.200ms class="px-3 pt-3 pb-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Manajemen</div>
                     <div x-show="!sidebarOpen" class="h-2 border-b border-slate-100 my-1"></div>
 

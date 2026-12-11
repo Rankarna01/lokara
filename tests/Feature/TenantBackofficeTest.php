@@ -1485,8 +1485,8 @@ class TenantBackofficeTest extends TestCase
             ->assertSet('activeTab', 'finance')
             ->assertSet('financeSubTab', 'products')
             ->assertSee('Ringkasan Laba Rugi Salon', false)
-            ->assertSee('1. Penjualan Produk Master')
-            ->assertSee('2. Penjualan Master Layanan')
+            ->assertSee('Penjualan Produk Master')
+            ->assertSee('Penjualan Layanan')
             ->assertSee('Pomade Strong Matte Clay 100g');
 
         // 1. Test Switch to Tab 2: Penjualan Master Layanan
