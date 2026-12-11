@@ -299,13 +299,13 @@ trait HasExpenses
         // Filter per tabel: irisan periode global dengan periode tabel
         $productWindow = $this->financeTableWindow('products', $dateStart);
         $productTableRows = $this->buildProductRows($masterProducts, $this->soldItemsByProduct($productWindow['start'], $productWindow['end']));
-        $productTableSummary = $this->summarizeProductRows($productTableRows);
         $filteredProductRows = array_values($this->filterAndSortProductRows($productTableRows));
+        $productTableSummary = $this->summarizeProductRows($filteredProductRows);
 
         $serviceWindow = $this->financeTableWindow('services', $dateStart);
         $serviceTableRows = $this->buildServiceRows($masterServices, $this->soldItemsByProduct($serviceWindow['start'], $serviceWindow['end']));
-        $serviceTableSummary = $this->summarizeServiceRows($serviceTableRows);
         $filteredServiceRows = array_values($this->filterAndSortServiceRows($serviceTableRows));
+        $serviceTableSummary = $this->summarizeServiceRows($filteredServiceRows);
 
         // Combined Salon P&L Waterfall
         $combinedSales = $productSummary['total_sales'] + $serviceSummary['total_sales'];

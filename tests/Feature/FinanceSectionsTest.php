@@ -113,6 +113,23 @@ class FinanceSectionsTest extends TestCase
         $this->assertEquals(50000, $row['gross_sales']);
     }
 
+    public function test_service_infobox_follows_category_filter(): void
+    {
+        $owner = $this->salonOwner();
+        $category = Category::create(['tenant_id' => $owner->tenant_id, 'name' => 'Kategori Infobox Uji', 'slug' => 'kategori-infobox-uji']);
+        $service = $this->makeService($owner->tenant_id, $category->id, 'Layanan Infobox Uji', 70000, 7000);
+        $this->recordSale($owner, $service, 2);
+
+        $component = Livewire::actingAs($owner, 'web')
+            ->test(BackofficeDashboard::class)
+            ->call('openFinanceSection', 'services')
+            ->set('financeCategoryFilter', (string) $category->id);
+
+        $summary = $component->instance()->getFinanceBreakdownData()['serviceTableSummary'];
+        $this->assertEquals(140000, $summary['total_sales']);
+        $this->assertEquals(14000, $summary['total_commission']);
+    }
+
     private function salonOwner(): User
     {
         return User::where('email', 'arsihapis@putribeautycare.site')->firstOrFail();
