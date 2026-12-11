@@ -84,6 +84,9 @@
                                                     <button wire:click="impersonateTenant({{ $t->id }})" title="Login sebagai Owner" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 transition">
                                                         <i class="fa-solid fa-arrow-right-to-bracket text-xs"></i>
                                                     </button>
+                                                    <button wire:click="toggleTenantAi({{ $t->id }})" title="{{ $t->aiAssistantEnabled() ? 'Nonaktifkan AI Asisten' : 'Aktifkan AI Asisten' }}" class="p-1.5 rounded-lg border transition {{ $t->aiAssistantEnabled() ? 'border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-100' : 'border-slate-200 text-slate-400 hover:bg-slate-50' }}">
+                                                        <i class="fa-solid fa-robot"></i>
+                                                    </button>
                                                     <button wire:click="toggleTenantStatus({{ $t->id }})" title="{{ $t->status === 'active' ? 'Suspend Tenant' : 'Aktifkan Tenant' }}" class="p-1.5 rounded-lg border border-slate-200 {{ $t->status === 'active' ? 'text-rose-500 hover:bg-rose-50' : 'text-emerald-500 hover:bg-emerald-50' }} transition">
                                                         <i class="fa-solid {{ $t->status === 'active' ? 'fa-ban' : 'fa-check' }} text-xs"></i>
                                                     </button>

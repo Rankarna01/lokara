@@ -43,6 +43,8 @@
                     @include('livewire.super-admin.partials.tabs.support')
                 @elseif ($activeTab === 'history-cleanup')
                     @include('livewire.super-admin.partials.tabs.history-cleanup')
+                @elseif ($activeTab === 'ai-assistant')
+                    @include('livewire.super-admin.partials.tabs.ai-assistant')
                 @elseif ($activeTab === 'monitoring')
                     @include('livewire.super-admin.partials.tabs.monitoring')
                 @endif

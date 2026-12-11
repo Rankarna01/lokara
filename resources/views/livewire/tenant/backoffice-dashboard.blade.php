@@ -51,4 +51,7 @@
 
     <!-- ==================== MODALS ==================== -->
     @include('livewire.tenant.partials.modals.index')
+
+    <!-- AI Asisten (widget melayang) -->
+    <livewire:tenant.ai-assistant-widget />
 </div>

@@ -155,6 +155,14 @@ class Tenant extends Model
     }
 
     /**
+     * Apakah AI Asisten diaktifkan super admin untuk tenant ini.
+     */
+    public function aiAssistantEnabled(): bool
+    {
+        return (bool) (($this->settings ?? [])['ai_assistant_enabled'] ?? false);
+    }
+
+    /**
      * Tanggal mulai setiap pembukuan bulanan (1-28). Default 1 = awal bulan kalender.
      */
     public function financePeriodStartDay(): int

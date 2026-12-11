@@ -2,6 +2,7 @@
 
 namespace App\Livewire\SuperAdmin;
 
+use App\Livewire\SuperAdmin\Concerns\HasAiAssistantSettings;
 use App\Livewire\SuperAdmin\Concerns\HasBusinessTypesAndPresets;
 use App\Livewire\SuperAdmin\Concerns\HasInvoicesAndAudit;
 use App\Livewire\SuperAdmin\Concerns\HasPlansAndFeatures;
@@ -23,6 +24,7 @@ use Livewire\WithPagination;
 
 class PlatformDashboard extends Component
 {
+    use HasAiAssistantSettings;
     use HasBusinessTypesAndPresets;
     use HasInvoicesAndAudit;
     use HasPlansAndFeatures;
