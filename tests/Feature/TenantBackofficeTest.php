@@ -696,9 +696,10 @@ class TenantBackofficeTest extends TestCase
         Livewire::actingAs($owner, 'web')
             ->test(BackofficeDashboard::class)
             ->call('switchTab', 'finance')
-            ->set('financeDateFilter', 'this_month')
+            ->call('setFinancePeriodMode', 'opex', 'month')
+            ->set('financePeriods.opex.month', now()->format('Y-m'))
             ->assertDontSee('Sewa Ruko Bulan Lalu')
-            ->set('financeDateFilter', 'all')
+            ->call('setFinancePeriodMode', 'opex', 'all')
             ->assertSee('Sewa Ruko Bulan Lalu');
     }
 

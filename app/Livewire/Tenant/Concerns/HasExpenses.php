@@ -621,17 +621,13 @@ trait HasExpenses
     }
 
     /**
-     * Periode tabel. Mode 'all' mengikuti periode ringkasan; mode lain memakai rentang tabel itu sendiri.
+     * Periode tabel, terpisah dari periode ringkasan. Mode 'all' = seluruh periode tanpa batas tanggal.
      *
      * @return array{start: ?Carbon, end: ?Carbon}
      */
     private function financeTableWindow(string $key, ?Carbon $globalStart): array
     {
         $period = $this->resolveFinancePeriod($key);
-
-        if ($period['start'] === null && $period['end'] === null) {
-            return ['start' => $globalStart, 'end' => null];
-        }
 
         return ['start' => $period['start'], 'end' => $period['end']];
     }
@@ -660,7 +656,7 @@ trait HasExpenses
             'week' => $this->resolveFinanceWeek($config['date']),
             'month' => $this->resolveFinanceMonth($config['month']),
             'range' => $this->resolveFinanceCustomRange($config['start'], $config['end']),
-            default => ['start' => null, 'end' => null, 'label' => 'Ikuti Ringkasan: '.$this->financeGlobalPeriodLabel()],
+            default => ['start' => null, 'end' => null, 'label' => 'Semua Periode'],
         };
     }
 
@@ -700,16 +696,6 @@ trait HasExpenses
             $end,
             $this->financeCycleLabel($start, $end, $tenant->financePeriodStartDay()),
         );
-    }
-
-    private function financeGlobalPeriodLabel(): string
-    {
-        return match ($this->financeDateFilter) {
-            'today' => 'Hari Ini',
-            '7_days' => '7 Hari Terakhir',
-            'this_month' => $this->financeCurrentCycleLabel(now()),
-            default => 'Semua Periode',
-        };
     }
 
     private function financeCurrentCycleLabel(Carbon $now): string
