@@ -112,6 +112,28 @@ class FinancePeriodStartDayTest extends TestCase
         }
     }
 
+    public function test_dashboard_gross_profit_only_counts_sales_in_tenant_cycle(): void
+    {
+        Carbon::setTestNow('2026-12-14 10:00:00');
+
+        try {
+            $owner = User::where('email', 'arsihapis@putribeautycare.site')->firstOrFail();
+            $tenant = Tenant::findOrFail($owner->tenant_id);
+            $tenant->update(['settings' => array_merge($tenant->settings ?? [], ['finance_period_start_day' => 11])]);
+            $service = $this->makeService($tenant);
+            $grossProfit = fn () => Livewire::actingAs($owner, 'web')->test(BackofficeDashboard::class)->viewData('grossProfit');
+
+            $before = $grossProfit();
+            $this->recordSaleAt($owner, $service, Carbon::parse('2026-12-10 12:00:00'));
+            $this->assertEquals($before, $grossProfit());
+
+            $this->recordSaleAt($owner, $service, Carbon::parse('2026-12-11 12:00:00'));
+            $this->assertEquals($before + 60000, $grossProfit());
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     private function recordExpense(User $owner, string $date, int $amount): void
     {
         Expense::create([

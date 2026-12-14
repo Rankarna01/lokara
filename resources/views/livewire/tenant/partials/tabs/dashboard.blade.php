@@ -86,7 +86,7 @@
                             <!-- Card 3: Estimasi Laba Kotor Bulan Ini -->
                             <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                                 <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
-                                    <span>Laba Kotor (Bulan Ini)</span>
+                                    <span>Laba Kotor (Periode Pembukuan)</span>
                                     <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
                                         <i class="fa-solid fa-chart-line"></i>
                                     </span>
@@ -94,7 +94,9 @@
                                 <div class="mt-2 text-2xl font-bold text-emerald-600">Rp {{ number_format($grossProfit, 0, ',', '.') }}</div>
                                 <div class="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
                                     <span class="font-semibold text-slate-700">Margin: {{ $grossMarginPct }}%</span>
-                                    <span>(setelah HPP)</span>
+                                    <span>(setelah HPP & komisi)</span>
+                                </div>
+                                <div class="mt-0.5 text-[11px] text-slate-400">{{ $financeCycleLabel ?? '' }}
                                 </div>
                             </div>
 
@@ -110,6 +112,7 @@
                                     Rp {{ number_format($netProfit, 0, ',', '.') }}
                                 </div>
                                 <div class="mt-1 text-xs text-slate-500">Beban OPEX: Rp {{ number_format($totalOpex, 0, ',', '.') }}</div>
+                                <div class="mt-0.5 text-[11px] text-slate-400">{{ $financeCycleLabel ?? '' }}</div>
                             </div>
                         </div>
 

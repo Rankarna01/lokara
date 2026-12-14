@@ -35,6 +35,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -211,24 +212,33 @@ class BackofficeDashboard extends Component
         $todayTxCount = $todayOrders->count();
         $avgTicket = $todayTxCount > 0 ? ($todaySales / $todayTxCount) : 0;
 
-        // Estimated COGS (HPP) and Gross Margin
-        $allCompletedOrders = Order::with('items.product')->where('tenant_id', $this->tenantId)->where('status', 'completed')->get();
-        $monthGrossSales = $allCompletedOrders->sum('total_amount');
-        $estimatedCogs = 0;
-        foreach ($allCompletedOrders as $ord) {
-            foreach ($ord->items as $it) {
-                $cost = $it->product?->cost_price ?? ($it->unit_price * 0.35);
-                $estimatedCogs += ($cost * $it->qty);
-            }
-        }
-        $grossProfit = max(0, $monthGrossSales - $estimatedCogs);
-        $grossMarginPct = $monthGrossSales > 0 ? round(($grossProfit / $monthGrossSales) * 100, 1) : 68.5;
-
-        // Total OPEX pada pembukuan yang sedang berjalan (mengikuti tanggal mulai pembukuan tenant)
+        // Laba pembukuan berjalan (mengikuti tanggal mulai pembukuan tenant), sama dengan Laba Rugi.
         $financeTenant = Tenant::find($this->tenantId) ?? new Tenant(['settings' => []]);
         $cycleStart = $financeTenant->financeCycleStart(now());
+        $cycleEnd = $financeTenant->financeCycleEnd($cycleStart);
+        $financeCycleLabel = $cycleStart->format('d M').' - '.$cycleEnd->format('d M Y');
+
+        $monthGrossSales = (float) Order::where('tenant_id', $this->tenantId)
+            ->where('status', 'completed')
+            ->whereBetween('created_at', [$cycleStart, $cycleEnd])
+            ->sum('total_amount');
+
+        $cycleItemCosts = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->leftJoin('products', 'products.id', '=', 'order_items.product_id')
+            ->where('orders.tenant_id', $this->tenantId)
+            ->where('orders.status', 'completed')
+            ->whereBetween('orders.created_at', [$cycleStart, $cycleEnd])
+            ->selectRaw('COALESCE(SUM(order_items.qty * COALESCE(products.cost_price, 0)), 0) AS material_cost, COALESCE(SUM(order_items.commission_amount), 0) AS commission')
+            ->first();
+
+        $estimatedCogs = (float) $cycleItemCosts->material_cost;
+        $cycleCommission = (float) $cycleItemCosts->commission;
+        $grossProfit = $monthGrossSales - $estimatedCogs - $cycleCommission;
+        $grossMarginPct = $monthGrossSales > 0 ? round(($grossProfit / $monthGrossSales) * 100, 1) : 0;
+
         $totalOpex = Expense::where('tenant_id', $this->tenantId)
-            ->whereBetween('expense_date', [$cycleStart->toDateString(), $financeTenant->financeCycleEnd($cycleStart)->toDateString()])
+            ->whereBetween('expense_date', [$cycleStart->toDateString(), $cycleEnd->toDateString()])
             ->sum('amount');
         $netProfit = $grossProfit - $totalOpex;
 
@@ -502,6 +512,8 @@ class BackofficeDashboard extends Component
             'estimatedCogs' => $estimatedCogs,
             'grossProfit' => $grossProfit,
             'grossMarginPct' => $grossMarginPct,
+            'cycleCommission' => $cycleCommission,
+            'financeCycleLabel' => $financeCycleLabel,
             'totalOpex' => $totalOpex,
             'netProfit' => $netProfit,
             'lowStockIngredients' => $lowStockIngredients,
